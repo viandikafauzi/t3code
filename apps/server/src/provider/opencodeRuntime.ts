@@ -1,9 +1,14 @@
 import * as NodeURL from "node:url";
 
-import type { ChatAttachment, ProviderApprovalDecision, RuntimeMode } from "@t3tools/contracts";
+import {
+  type ChatAttachment,
+  ProviderApprovalDecision,
+  type RuntimeMode,
+} from "@t3tools/contracts";
 import {
   createOpencodeClient,
   type Agent,
+  type Command,
   type FilePartInput,
   type OpencodeClient,
   type PermissionRuleset,
@@ -100,6 +105,7 @@ export interface OpenCodeCommandResult {
 export interface OpenCodeInventory {
   readonly providerList: ProviderListResponse;
   readonly agents: ReadonlyArray<Agent>;
+  readonly commands: ReadonlyArray<Command>;
 }
 
 export interface ParsedOpenCodeModelSlug {
@@ -537,9 +543,16 @@ const makeOpenCodeRuntime = Effect.gen(function* () {
       Effect.map((result) => result.data ?? []),
     );
 
+  const loadCommands = (client: OpencodeClient) =>
+    runOpenCodeSdk("command.list", () => client.command.list()).pipe(
+      Effect.map((result) => result.data ?? []),
+    );
+
   const loadOpenCodeInventory: OpenCodeRuntimeShape["loadOpenCodeInventory"] = (client) =>
-    Effect.all([loadProviders(client), loadAgents(client)], { concurrency: "unbounded" }).pipe(
-      Effect.map(([providerList, agents]) => ({ providerList, agents })),
+    Effect.all([loadProviders(client), loadAgents(client), loadCommands(client)], {
+      concurrency: "unbounded",
+    }).pipe(
+      Effect.map(([providerList, agents, commands]) => ({ providerList, agents, commands })),
     );
 
   return {
